@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: HA Lab
+    folder: HA Lab
+    type: file
+    disableDeletion: false
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

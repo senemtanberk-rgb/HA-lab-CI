@@ -1,0 +1,80 @@
+name: ha-devops-lab
+x-api: &api
+  build: .
+  restart: on-failure
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+
+services:
+  single:
+    <<: *api
+    profiles: ["single"]
+    restart: "no"
+    environment:
+      INSTANCE_NAME: single
+    ports:
+      - "127.0.0.1:8081:5000"
+  api1:
+    <<: *api
+    profiles: ["ha"]
+    environment:
+      INSTANCE_NAME: api1
+  api2:
+    <<: *api
+    profiles: ["ha"]
+    environment:
+      INSTANCE_NAME: api2
+  api3:
+    <<: *api
+    profiles: ["ha"]
+    environment:
+      INSTANCE_NAME: api3
+  nginx:
+    image: nginx:1.28-alpine
+    profiles: ["ha"]
+    restart: on-failure
+    depends_on:
+      api1:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+      api3:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    profiles: ["ha"]
+    volumes:
+      - ./prometheus/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command: ["--config.file=/etc/blackbox_exporter/config.yml"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["ha"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - blackbox
+      - nginx
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: ["ha"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: demo-admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
