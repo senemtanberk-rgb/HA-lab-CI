@@ -15,8 +15,8 @@ jobs:
       - name: Single container and HA smoke tests
         run: |
           set -e
-          docker compose --profile single up -d single
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8081/
+          docker compose --profile single up -d --wait --wait-timeout 90 single
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8081/
           docker compose --profile single stop single
           if curl -fsS --max-time 3 http://localhost:8081/; then exit 1; fi
           docker compose --profile single down
