@@ -20,8 +20,8 @@ jobs:
           docker compose --profile single stop single
           if curl -fsS --max-time 3 http://localhost:8081/; then exit 1; fi
           docker compose --profile single down
-          docker compose --profile ha up -d --build nginx
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8080/
+          docker compose --profile ha up -d --build --wait --wait-timeout 90 nginx
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8080/
           for i in {1..12}; do curl -fsS http://localhost:8080/; echo; done > responses.jsonl
           for api in api1 api2 api3; do grep -q "\"instance\":\"$api\"" responses.jsonl; done
           docker compose --profile ha stop api1
